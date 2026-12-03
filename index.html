@@ -1,88 +1,89 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>全螢幕電子便簽本</title>
-  <!-- 引入 html2canvas 用於「整頁長圖分享」 -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <style>
     :root {
-      --bg-color: #f8fafc;
-      --sidebar-bg: #ffffff;
-      --editor-bg: #ffffff;
-      --text-main: #1e293b;
+      --bg-app: #f8fafc;
+      --bg-sidebar: #ffffff;
+      --bg-editor: #ffffff;
+      --border-color: #e2e8f0;
+      --text-main: #1f2937;
       --text-muted: #64748b;
       --primary: #2563eb;
       --primary-hover: #1d4ed8;
-      --border: #e2e8f0;
-      --active-item: #eff6ff;
+      --active-bg: #eff6ff;
     }
 
     * {
       box-sizing: border-box;
+    }
+
+    body {
       margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans TC", sans-serif;
-    }
-
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: var(--bg-color);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft JhengHei", sans-serif;
       color: var(--text-main);
+      background: var(--bg-app);
+      height: 100vh;
+      overflow: hidden;
     }
 
-    /* 主容器：PC/平板左右雙欄全螢幕 */
     .app-container {
       display: flex;
-      width: 100vw;
       height: 100vh;
-      height: 100dvh; /* 適配手機瀏覽器動態工具列 */
+      width: 100%;
     }
 
-    /* 左側邊欄：搜尋與便簽列表 */
+    /* 左側便簽列 */
     .sidebar {
       width: 320px;
-      background: var(--sidebar-bg);
-      border-right: 1px solid var(--border);
+      min-width: 320px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border-color);
       display: flex;
       flex-direction: column;
-      height: 100%;
-      flex-shrink: 0;
+      transition: width 0.25s ease, min-width 0.25s ease, opacity 0.2s ease, padding 0.25s ease, border 0.25s ease;
+      overflow: hidden;
+    }
+
+    /* 全螢幕狀態：收合/隱藏左側便簽列表 */
+    .app-container.is-fullscreen .sidebar {
+      width: 0;
+      min-width: 0;
+      padding: 0;
+      border-right: none;
+      opacity: 0;
+      pointer-events: none;
     }
 
     .sidebar-header {
       padding: 16px;
-      border-bottom: 1px solid var(--border);
       display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .header-top {
-      display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
+      gap: 10px;
     }
 
-    .header-top h1 {
-      font-size: 1.25rem;
+    .sidebar-title {
+      font-size: 1.15rem;
       font-weight: 700;
-      color: var(--text-main);
+      margin: 0;
+      white-space: nowrap;
     }
 
     .btn-new {
       background: var(--primary);
-      color: white;
+      color: #fff;
       border: none;
-      padding: 8px 14px;
       border-radius: 8px;
+      padding: 8px 14px;
       font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.2s;
+      white-space: nowrap;
     }
 
     .btn-new:hover {
@@ -90,47 +91,49 @@
     }
 
     .search-box {
+      padding: 0 16px 12px;
+    }
+
+    .search-input {
       width: 100%;
-      padding: 10px 12px;
-      border: 1px solid var(--border);
+      padding: 9px 12px;
+      border: 1px solid var(--border-color);
       border-radius: 8px;
-      font-size: 0.95rem;
-      background: var(--bg-color);
+      font-size: 0.9rem;
       outline: none;
     }
 
-    .search-box:focus {
+    .search-input:focus {
       border-color: var(--primary);
-      background: #fff;
     }
 
     .note-list {
       flex: 1;
       overflow-y: auto;
-      padding: 8px;
+      padding: 0 12px 16px;
     }
 
     .note-item {
-      padding: 14px;
+      padding: 12px;
       border-radius: 10px;
+      margin-bottom: 8px;
       cursor: pointer;
-      margin-bottom: 6px;
-      transition: background 0.15s;
       border: 1px solid transparent;
+      transition: background 0.15s ease;
     }
 
     .note-item:hover {
-      background: var(--bg-color);
+      background: #f1f5f9;
     }
 
     .note-item.active {
-      background: var(--active-item);
+      background: var(--active-bg);
       border-color: #bfdbfe;
     }
 
     .note-item-title {
-      font-weight: 600;
-      font-size: 1rem;
+      font-weight: 700;
+      font-size: 0.95rem;
       margin-bottom: 4px;
       white-space: nowrap;
       overflow: hidden;
@@ -143,466 +146,490 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      margin-bottom: 4px;
     }
 
-    .note-item-date {
+    .note-item-time {
       font-size: 0.75rem;
       color: #94a3b8;
-      margin-top: 6px;
     }
 
-    /* 右側編輯區：全螢幕記事 */
-    .editor-pane {
+    /* 右側編輯區 */
+    .editor-area {
       flex: 1;
       display: flex;
       flex-direction: column;
-      background: var(--editor-bg);
-      height: 100%;
-      position: relative;
+      background: var(--bg-editor);
+      min-width: 0;
+      overflow: hidden;
     }
 
-    .editor-toolbar {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border);
+    .toolbar {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
       flex-wrap: wrap;
+      align-items: center;
       gap: 8px;
-      background: #fff;
+      padding: 12px 24px;
+      border-bottom: 1px solid var(--border-color);
+      background: #ffffff;
     }
 
-    .toolbar-left, .toolbar-right {
+    .tool-group {
       display: flex;
       align-items: center;
       gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tool-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border-color);
+      margin: 0 4px;
     }
 
     .tool-btn {
-      background: var(--bg-color);
-      border: 1px solid var(--border);
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.88rem;
       color: var(--text-main);
-      padding: 6px 10px;
-      border-radius: 6px;
-      font-size: 0.85rem;
       cursor: pointer;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 4px;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
 
     .tool-btn:hover {
-      background: #e2e8f0;
+      background: #f8fafc;
+      border-color: #cbd5e1;
     }
 
-    .tool-btn.danger {
-      color: #dc2626;
-    }
-
-    .btn-back {
-      display: none; /* PC 與平板隱藏返回鍵 */
+    .tool-btn.active {
+      background: var(--active-bg);
+      border-color: var(--primary);
+      color: var(--primary);
       font-weight: 600;
     }
 
-    .editor-scroll-area {
-      flex: 1;
-      overflow-y: auto;
-      padding: 24px 32px;
-      display: flex;
-      flex-direction: column;
+    .color-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 50%;
+      border: 2px solid #e2e8f0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      background: #fff;
     }
 
-    /* 用於整頁截圖的容器 */
-    #capture-area {
-      background: #ffffff;
+    .color-btn:hover {
+      transform: scale(1.06);
+    }
+
+    .color-picker-label {
+      position: relative;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 28px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: #fff;
+      font-size: 0.9rem;
+    }
+
+    .color-picker-label input[type="color"] {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    /* 筆記內容容器（供長圖匯出使用） */
+    .note-paper {
       flex: 1;
-      display: flex;
-      flex-direction: column;
+      overflow-y: auto;
+      padding: 28px 36px 60px;
+      background: #ffffff;
     }
 
     .note-title-input {
       width: 100%;
       border: none;
       outline: none;
-      font-size: 1.6rem;
+      font-size: 1.75rem;
       font-weight: 700;
       color: var(--text-main);
       margin-bottom: 16px;
       background: transparent;
     }
 
-    .note-content-input {
-      width: 100%;
-      flex: 1;
-      border: none;
+    .note-editor {
+      min-height: calc(100vh - 210px);
       outline: none;
-      resize: none;
       font-size: 1.05rem;
-      line-height: 1.75;
+      line-height: 1.8;
       color: var(--text-main);
-      background: transparent;
     }
 
-    /* 提示訊息 Toast */
+    .note-editor ul,
+    .note-editor ol {
+      padding-left: 24px;
+      margin: 8px 0;
+    }
+
+    .note-editor p {
+      margin: 8px 0;
+    }
+
+    /* 提示訊息 */
     .toast {
       position: fixed;
       bottom: 24px;
-      left: 50%;
-      transform: translateX(-50%);
+      right: 24px;
       background: #1e293b;
-      color: #fff;
-      padding: 10px 20px;
-      border-radius: 99px;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 10px;
       font-size: 0.9rem;
       opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
       pointer-events: none;
-      transition: opacity 0.3s;
-      z-index: 1000;
+      z-index: 999;
     }
 
     .toast.show {
       opacity: 1;
+      transform: translateY(0);
     }
 
-    /* 手機版響應式切換（螢幕寬度小於 768px） */
-    @media (max-width: 767px) {
+    @media (max-width: 768px) {
       .sidebar {
-        width: 100vw;
+        width: 240px;
+        min-width: 240px;
       }
-      .editor-pane {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        height: 100dvh;
-        z-index: 10;
-        transform: translateX(100%);
-        transition: transform 0.25s ease-in-out;
+      .note-paper {
+        padding: 20px 18px 48px;
       }
-      .editor-pane.mobile-open {
-        transform: translateX(0);
-      }
-      .btn-back {
-        display: flex;
-      }
-      .editor-scroll-area {
-        padding: 16px;
+      .note-title-input {
+        font-size: 1.4rem;
       }
     }
   </style>
 </head>
 <body>
-
-<div class="app-container">
-  <!-- 左側：搜尋與列表 -->
-  <aside class="sidebar">
-    <div class="sidebar-header">
-      <div class="header-top">
-        <h1>📝 電子便簽本</h1>
-        <button class="btn-new" onclick="createNewNote()">+ 新增便簽</button>
+  <div class="app-container" id="appContainer">
+    <!-- 左側便簽列表 -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <h1 class="sidebar-title">📝 電子便簽本</h1>
+        <button type="button" class="btn-new" onclick="createNote()">+ 新增便簽</button>
       </div>
-      <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜尋標題或內文..." oninput="renderNoteList()" />
-    </div>
-    <div class="note-list" id="noteList"></div>
-  </aside>
-
-  <!-- 右側：全螢幕編輯與分享 -->
-  <main class="editor-pane" id="editorPane">
-    <div class="editor-toolbar">
-      <div class="toolbar-left">
-        <button class="tool-btn btn-back" onclick="closeMobileEditor()">← 返回</button>
-        <button class="tool-btn" onclick="insertFormat('• ')" title="插入項目符號">• 要點</button>
-        <button class="tool-btn" onclick="insertFormat('1. ')" title="插入編號">1. 編號</button>
-        <button class="tool-btn" onclick="insertFormat('\n【段落標題】\n')" title="插入分段">¶ 段落</button>
+      <div class="search-box">
+        <input
+          type="text"
+          id="searchInput"
+          class="search-input"
+          placeholder="🔍 搜尋標題或內文..."
+          oninput="renderNoteList()"
+        />
       </div>
-      <div class="toolbar-right">
-        <button class="tool-btn" onclick="toggleFullscreen()" title="切換瀏覽器全螢幕">⛶ 全螢幕</button>
-        <button class="tool-btn" onclick="copyShareText()" title="複製整頁文字">📋 複製分享</button>
-        <button class="tool-btn" onclick="shareAsImage()" title="將整頁匯出為圖片">🖼️ 整頁長圖</button>
-        <button class="tool-btn danger" onclick="deleteCurrentNote()" title="刪除便簽">🗑️</button>
+      <div class="note-list" id="noteList"></div>
+    </aside>
+
+    <!-- 右側編輯區 -->
+    <main class="editor-area">
+      <div class="toolbar">
+        <div class="tool-group">
+          <button type="button" class="tool-btn" onmousedown="event.preventDefault(); execCmd('insertUnorderedList')">• 要點</button>
+          <button type="button" class="tool-btn" onmousedown="event.preventDefault(); execCmd('insertOrderedList')">1. 編號</button>
+          <button type="button" class="tool-btn" onmousedown="event.preventDefault(); execCmd('formatBlock', 'P')">¶ 段落</button>
+        </div>
+
+        <div class="tool-divider"></div>
+
+        <!-- 文字顏色區 -->
+        <div class="tool-group" aria-label="文字顏色">
+          <button
+            type="button"
+            class="color-btn"
+            style="background:#1f2937;"
+            title="預設黑"
+            onmousedown="event.preventDefault(); changeTextColor('#1f2937')"
+          ></button>
+          <button
+            type="button"
+            class="color-btn"
+            style="background:#ef4444;"
+            title="重點紅"
+            onmousedown="event.preventDefault(); changeTextColor('#ef4444')"
+          ></button>
+          <button
+            type="button"
+            class="color-btn"
+            style="background:#2563eb;"
+            title="重點藍"
+            onmousedown="event.preventDefault(); changeTextColor('#2563eb')"
+          ></button>
+          <button
+            type="button"
+            class="color-btn"
+            style="background:#16a34a;"
+            title="重點綠"
+            onmousedown="event.preventDefault(); changeTextColor('#16a34a')"
+          ></button>
+          <button
+            type="button"
+            class="color-btn"
+            style="background:#d97706;"
+            title="重點橘"
+            onmousedown="event.preventDefault(); changeTextColor('#d97706')"
+          ></button>
+          <label class="color-picker-label" title="自訂文字顏色">
+            🎨
+            <input type="color" id="customColorPicker" onchange="changeTextColor(this.value)" />
+          </label>
+        </div>
+
+        <div class="tool-divider"></div>
+
+        <div class="tool-group">
+          <button type="button" class="tool-btn" id="fullscreenBtn" onclick="toggleFullScreen()">⛶ 全螢幕</button>
+          <button type="button" class="tool-btn" onclick="copyShareText()">📋 複製分享</button>
+          <button type="button" class="tool-btn" onclick="exportLongImage()">🖼️ 整頁長圖</button>
+          <button type="button" class="tool-btn" title="刪除便簽" onclick="deleteCurrentNote()">🗑️</button>
+        </div>
       </div>
-    </div>
 
-    <div class="editor-scroll-area">
-      <div id="capture-area">
-        <input type="text" id="noteTitle" class="note-title-input" placeholder="輸入便簽標題..." oninput="saveCurrentNote()" />
-        <textarea id="noteContent" class="note-content-input" placeholder="在此輸入內容...（支援分段與要點，按 Enter 可自動延續要點）" oninput="saveCurrentNote()"></textarea>
-      </div>
-    </div>
-  </main>
-</div>
+      <section class="note-paper" id="notePaper">
+        <input
+          type="text"
+          id="noteTitle"
+          class="note-title-input"
+          placeholder="請輸入便簽標題..."
+          oninput="saveCurrentNote()"
+        />
+        <div
+          id="noteEditor"
+          class="note-editor"
+          contenteditable="true"
+          oninput="saveCurrentNote()"
+        ></div>
+      </section>
+    </main>
+  </div>
 
-<div id="toast" class="toast">已複製到剪貼簿</div>
+  <div class="toast" id="toast"></div>
 
-<script>
-  let notes = JSON.parse(localStorage.getItem('smart_notes_v1')) || [
-    {
-      id: Date.now(),
-      title: '歡迎使用全螢幕電子便簽本',
-      content: '【使用說明】\n• 手機、平板、PC 皆自動適配全螢幕排版。\n• 點擊上方工具列可快速插入「• 要點」、「1. 編號」或「¶ 段落」。\n• 在清單行尾按 Enter，會自動幫你帶出下一個要點。\n\n【分享功能】\n• 點擊「📋 複製分享」可一鍵複製整頁文字傳送至 LINE。\n• 點擊「🖼️ 整頁長圖」可將整篇長筆記完整轉成圖片保存或分享。',
-      updatedAt: new Date().toLocaleString('zh-TW', { hour12: false })
-    }
-  ];
+  <script>
+    const STORAGE_KEY = 'easynote_v1_data';
+    let notes = [];
+    let currentNoteId = null;
 
-  let activeNoteId = notes[0]?.id || null;
-
-  const noteListEl = document.getElementById('noteList');
-  const noteTitleEl = document.getElementById('noteTitle');
-  const noteContentEl = document.getElementById('noteContent');
-  const searchInputEl = document.getElementById('searchInput');
-  const editorPaneEl = document.getElementById('editorPane');
-
-  // 初始化渲染
-  function init() {
-    renderNoteList();
-    if (activeNoteId) {
-      loadNoteToEditor(activeNoteId, false);
-    }
-  }
-
-  // 渲染左側列表（含即時搜尋）
-  function renderNoteList() {
-    const keyword = searchInputEl.value.trim().toLowerCase();
-    noteListEl.innerHTML = '';
-
-    const filtered = notes.filter(n =>
-      n.title.toLowerCase().includes(keyword) ||
-      n.content.toLowerCase().includes(keyword)
-    );
-
-    if (filtered.length === 0) {
-      noteListEl.innerHTML = '<div style="padding:20px; text-align:center; color:#94a3b8;">找不到符合的便簽</div>';
-      return;
+    function nowFormatted() {
+      const d = new Date();
+      return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
     }
 
-    filtered.forEach(note => {
-      const div = document.createElement('div');
-      div.className = `note-item ${note.id === activeNoteId ? 'active' : ''}`;
-      div.onclick = () => loadNoteToEditor(note.id, true);
-
-      const titleText = note.title.trim() || '未命名便簽';
-      const previewText = note.content.trim().replace(/\n/g, ' ') || '無內容...';
-
-      div.innerHTML = `
-        <div class="note-item-title">${escapeHTML(titleText)}</div>
-        <div class="note-item-preview">${escapeHTML(previewText)}</div>
-        <div class="note-item-date">${note.updatedAt}</div>
-      `;
-      noteListEl.appendChild(div);
-    });
-  }
-
-  // 載入便簽至編輯器
-  function loadNoteToEditor(id, openMobile = true) {
-    activeNoteId = id;
-    const note = notes.find(n => n.id === id);
-    if (!note) return;
-
-    noteTitleEl.value = note.title;
-    noteContentEl.value = note.content;
-    renderNoteList();
-
-    if (openMobile && window.innerWidth < 768) {
-      editorPaneEl.classList.add('mobile-open');
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toast.classList.remove('show'), 2200);
     }
-  }
 
-  // 新增便簽
-  function createNewNote() {
-    const newNote = {
-      id: Date.now(),
-      title: '',
-      content: '',
-      updatedAt: new Date().toLocaleString('zh-TW', { hour12: false })
-    };
-    notes.unshift(newNote);
-    saveToStorage();
-    loadNoteToEditor(newNote.id, true);
-    noteTitleEl.focus();
-  }
-
-  // 自動儲存
-  function saveCurrentNote() {
-    const note = notes.find(n => n.id === activeNoteId);
-    if (!note) return;
-
-    note.title = noteTitleEl.value;
-    note.content = noteContentEl.value;
-    note.updatedAt = new Date().toLocaleString('zh-TW', { hour12: false });
-
-    saveToStorage();
-    renderNoteList();
-  }
-
-  // 刪除便簽
-  function deleteCurrentNote() {
-    if (!activeNoteId) return;
-    if (!confirm('確定要刪除這則便簽嗎？')) return;
-
-    notes = notes.filter(n => n.id !== activeNoteId);
-    saveToStorage();
-
-    if (notes.length > 0) {
-      loadNoteToEditor(notes[0].id, false);
-    } else {
-      createNewNote();
-    }
-    closeMobileEditor();
-  }
-
-  function saveToStorage() {
-    localStorage.setItem('smart_notes_v1', JSON.stringify(notes));
-  }
-
-  // 手機版返回列表
-  function closeMobileEditor() {
-    editorPaneEl.classList.remove('mobile-open');
-  }
-
-  // 插入段落或要點符號
-  function insertFormat(prefix) {
-    const start = noteContentEl.selectionStart;
-    const end = noteContentEl.selectionEnd;
-    const text = noteContentEl.value;
-
-    // 若游標不在行首且插入要點，自動先換行
-    const needNewLine = start > 0 && text[start - 1] !== '\n' && !prefix.startsWith('\n');
-    const insertStr = (needNewLine ? '\n' : '') + prefix;
-
-    noteContentEl.value = text.substring(0, start) + insertStr + text.substring(end);
-    noteContentEl.selectionStart = noteContentEl.selectionEnd = start + insertStr.length;
-    noteContentEl.focus();
-    saveCurrentNote();
-  }
-
-  // 監聽 Enter 鍵：自動延續「• 」或「1. 」下一個要點
-  noteContentEl.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') {
-      const start = this.selectionStart;
-      const text = this.value;
-      const lineStart = text.lastIndexOf('\n', start - 1) + 1;
-      const currentLine = text.substring(lineStart, start);
-
-      // 匹配項目符號 "• " 或 "- "
-      const bulletMatch = currentLine.match(/^(\s*[•\-]\s+)(.*)/);
-      if (bulletMatch) {
-        e.preventDefault();
-        if (bulletMatch[2].trim() === '') {
-          // 若該行只有符號沒有文字，按 Enter 則取消清單
-          this.value = text.substring(0, lineStart) + '\n' + text.substring(start);
-          this.selectionStart = this.selectionEnd = lineStart + 1;
-        } else {
-          const nextBullet = '\n' + bulletMatch[1];
-          this.value = text.substring(0, start) + nextBullet + text.substring(start);
-          this.selectionStart = this.selectionEnd = start + nextBullet.length;
-        }
-        saveCurrentNote();
-        return;
-      }
-
-      // 匹配數字編號 "1. "
-      const numMatch = currentLine.match(/^(\s*)(\d+)\.\s+(.*)/);
-      if (numMatch) {
-        e.preventDefault();
-        if (numMatch[3].trim() === '') {
-          this.value = text.substring(0, lineStart) + '\n' + text.substring(start);
-          this.selectionStart = this.selectionEnd = lineStart + 1;
-        } else {
-          const nextNum = `\n${numMatch[1]}${parseInt(numMatch[2], 10) + 1}. `;
-          this.value = text.substring(0, start) + nextNum + text.substring(start);
-          this.selectionStart = this.selectionEnd = start + nextNum.length;
-        }
-        saveCurrentNote();
-      }
-    }
-  });
-
-  // 瀏覽器全螢幕切換
-  function toggleFullscreen() {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {
-        showToast('瀏覽器不支援或阻擋全螢幕');
-      });
-    } else {
-      document.exitFullscreen();
-    }
-  }
-
-  // 分享功能 1：複製純文字（支援手機原生分享選單）
-  async function copyShareText() {
-    const title = noteTitleEl.value.trim() || '無標題便簽';
-    const content = noteContentEl.value.trim();
-    const fullText = `【${title}】\n\n${content}`;
-
-    if (navigator.share && window.innerWidth < 768) {
+    function loadNotes() {
       try {
-        await navigator.share({ title: title, text: fullText });
+        const raw = localStorage.getItem(STORAGE_KEY);
+        notes = raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        notes = [];
+      }
+
+      if (!notes.length) {
+        const defaultNote = {
+          id: 'note_' + Date.now(),
+          title: '歡迎使用全螢幕電子便簽本',
+          content: '<p><strong>【使用說明】</strong></p><ul><li>手機、平板、PC 皆自動適配全螢幕排版。</li><li>點擊上方工具列可快速插入「• 要點」、「1. 編號」或切換<span style="color:#ef4444;">重點文字顏色</span>。</li></ul><p><strong>【分享功能】</strong></p><ul><li>點擊「📋 複製分享」可一鍵複製整頁文字傳送至 LINE。</li><li>點擊「🖼️ 整頁長圖」可將整篇長筆記完整轉成圖片保存或分享。</li></ul>',
+          updatedAt: nowFormatted()
+        };
+        notes.push(defaultNote);
+        saveAllNotes();
+      }
+
+      currentNoteId = notes[0].id;
+      renderNoteList();
+      loadNoteToEditor(currentNoteId);
+    }
+
+    function saveAllNotes() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+    }
+
+    function createNote() {
+      const newNote = {
+        id: 'note_' + Date.now(),
+        title: '未命名便簽',
+        content: '<p><br></p>',
+        updatedAt: nowFormatted()
+      };
+      notes.unshift(newNote);
+      currentNoteId = newNote.id;
+      saveAllNotes();
+      renderNoteList();
+      loadNoteToEditor(newNote.id);
+      document.getElementById('noteTitle').focus();
+    }
+
+    function loadNoteToEditor(id) {
+      const note = notes.find(n => n.id === id);
+      if (!note) return;
+      currentNoteId = note.id;
+      document.getElementById('noteTitle').value = note.title;
+      document.getElementById('noteEditor').innerHTML = note.content;
+      renderNoteList();
+    }
+
+    function saveCurrentNote() {
+      const note = notes.find(n => n.id === currentNoteId);
+      if (!note) return;
+      note.title = document.getElementById('noteTitle').value.trim() || '未命名便簽';
+      note.content = document.getElementById('noteEditor').innerHTML;
+      note.updatedAt = nowFormatted();
+      saveAllNotes();
+      renderNoteList();
+    }
+
+    function deleteCurrentNote() {
+      if (notes.length <= 1) {
+        showToast('至少需保留一篇便簽');
         return;
-      } catch (err) {}
+      }
+      notes = notes.filter(n => n.id !== currentNoteId);
+      currentNoteId = notes[0].id;
+      saveAllNotes();
+      renderNoteList();
+      loadNoteToEditor(currentNoteId);
+      showToast('已刪除便簽');
     }
 
-    navigator.clipboard.writeText(fullText).then(() => {
-      showToast('✅ 已複製整頁內容，可直接貼上分享');
+    function stripHtml(html) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      return (tmp.textContent || tmp.innerText || '').trim();
+    }
+
+    function renderNoteList() {
+      const keyword = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const listEl = document.getElementById('noteList');
+      const filtered = notes.filter(n => {
+        const plain = stripHtml(n.content).toLowerCase();
+        return n.title.toLowerCase().includes(keyword) || plain.includes(keyword);
+      });
+
+      listEl.innerHTML = filtered.map(n => {
+        const preview = stripHtml(n.content) || '無內容...';
+        const activeClass = n.id === currentNoteId ? 'active' : '';
+        return `
+          <div class="note-item ${activeClass}" onclick="loadNoteToEditor('${n.id}')">
+            <div class="note-item-title">${escapeHtml(n.title)}</div>
+            <div class="note-item-preview">${escapeHtml(preview)}</div>
+            <div class="note-item-time">${escapeHtml(n.updatedAt)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function execCmd(command, value = null) {
+      document.getElementById('noteEditor').focus();
+      document.execCommand(command, false, value);
+      saveCurrentNote();
+    }
+
+    /* 功能 1：變換文字顏色 */
+    function changeTextColor(color) {
+      const editor = document.getElementById('noteEditor');
+      editor.focus();
+      document.execCommand('styleWithCSS', false, true);
+      document.execCommand('foreColor', false, color);
+      saveCurrentNote();
+    }
+
+    /* 功能 2：全螢幕時收合/隱藏左側其他便簽 */
+    function toggleFullScreen() {
+      const container = document.getElementById('appContainer');
+      const btn = document.getElementById('fullscreenBtn');
+      const isFull = container.classList.toggle('is-fullscreen');
+      btn.classList.toggle('active', isFull);
+      btn.textContent = isFull ? '🗗 退出全螢幕' : '⛶ 全螢幕';
+
+      if (isFull && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else if (!isFull && document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      const container = document.getElementById('appContainer');
+      const btn = document.getElementById('fullscreenBtn');
+      if (!document.fullscreenElement && container.classList.contains('is-fullscreen')) {
+        container.classList.remove('is-fullscreen');
+        btn.classList.remove('active');
+        btn.textContent = '⛶ 全螢幕';
+      }
     });
-  }
 
-  // 分享功能 2：整頁匯出為長圖（解決內容過長截圖不全的問題）
-  async function shareAsImage() {
-    showToast('⏳ 正在生成整頁長圖...');
-
-    // 建立一個隱藏的完整高度克隆節點，確保捲軸外的文字也能完整渲染
-    const clone = document.createElement('div');
-    clone.style.position = 'fixed';
-    clone.style.left = '-9999px';
-    clone.style.top = '0';
-    clone.style.width = '680px';
-    clone.style.padding = '36px';
-    clone.style.background = '#ffffff';
-    clone.style.color = '#1e293b';
-    clone.style.fontFamily = 'sans-serif';
-
-    const title = escapeHTML(noteTitleEl.value.trim() || '無標題便簽');
-    const content = escapeHTML(noteContentEl.value).replace(/\n/g, '<br>');
-
-    clone.innerHTML = `
-      <h2 style="font-size: 24px; margin-bottom: 16px; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px;">${title}</h2>
-      <div style="font-size: 16px; line-height: 1.8; word-break: break-word;">${content}</div>
-      <div style="margin-top: 24px; font-size: 12px; color: #94a3b8; text-align: right;">匯出時間：${new Date().toLocaleString('zh-TW', { hour12: false })}</div>
-    `;
-    document.body.appendChild(clone);
-
-    try {
-      const canvas = await html2canvas(clone, { scale: 2 });
-      const dataUrl = canvas.toDataURL('image/png');
-
-      // 觸發下載
-      const link = document.createElement('a');
-      link.download = `${noteTitleEl.value.trim() || '便簽'}.png`;
-      link.href = dataUrl;
-      link.click();
-      showToast('🖼️ 整頁長圖已下載，可直接傳送分享！');
-    } catch (err) {
-      showToast('❌ 圖片生成失敗');
-    } finally {
-      document.body.removeChild(clone);
+    function copyShareText() {
+      const title = document.getElementById('noteTitle').value.trim();
+      const bodyText = document.getElementById('noteEditor').innerText.trim();
+      const combined = [title, bodyText].filter(Boolean).join('\n\n');
+      navigator.clipboard.writeText(combined).then(() => {
+        showToast('✅ 已複製整頁內容，可直接貼上分享');
+      }).catch(() => {
+        showToast('複製失敗，請手動選取複製');
+      });
     }
-  }
 
-  function showToast(msg) {
-    const toast = document.getElementById('toast');
-    toast.textContent = msg;
-    toast.classList.add('show');
-    setTimeout(() => toast.classList.remove('show'), 2500);
-  }
+    async function exportLongImage() {
+      const paper = document.getElementById('notePaper');
+      showToast('正在產生整頁長圖...');
+      try {
+        const canvas = await html2canvas(paper, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          useCORS: true
+        });
+        const link = document.createElement('a');
+        const title = (document.getElementById('noteTitle').value.trim() || '電子便簽');
+        link.download = `${title}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('✅ 已下載整頁長圖');
+      } catch (err) {
+        showToast('長圖匯出失敗');
+      }
+    }
 
-  function escapeHTML(str) {
-    return str.replace(/[&<>'"]/g, tag => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
-    }[tag]));
-  }
-
-  init();
-</script>
+    loadNotes();
+  </script>
 </body>
 </html>
