@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>全螢幕電子便簽本</title>
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <!-- Firebase SDK (Compat 版) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <style>
     :root {
       --bg-app: #f8fafc;
@@ -60,7 +64,7 @@
     }
 
     .sidebar-header {
-      padding: 16px;
+      padding: 16px 16px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -88,6 +92,107 @@
 
     .btn-new:hover {
       background: var(--primary-hover);
+    }
+
+    /* Google 帳號登入列 */
+    .auth-bar {
+      margin: 0 16px 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .auth-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .auth-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #dbeafe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .auth-text-group {
+      min-width: 0;
+    }
+
+    .auth-name {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .auth-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .auth-sub.synced {
+      color: #15803d;
+    }
+
+    .auth-sub.syncing {
+      color: #b45309;
+    }
+
+    .auth-sub.error {
+      color: #b91c1c;
+    }
+
+    .btn-google {
+      background: #ffffff;
+      color: var(--text-main);
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-google:hover {
+      background: #f1f5f9;
+    }
+
+    .btn-logout {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 0.76rem;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-logout:hover {
+      color: #dc2626;
+      border-color: #fca5a5;
+      background: #fef2f2;
     }
 
     .search-box {
@@ -334,6 +439,20 @@
         <h1 class="sidebar-title">📝 電子便簽本</h1>
         <button type="button" class="btn-new" onclick="createNote()">+ 新增便簽</button>
       </div>
+
+      <!-- Google 登入與同步狀態 -->
+      <div class="auth-bar" id="authBar">
+        <div class="auth-info">
+          <div class="auth-avatar" id="authAvatar">👤</div>
+          <div class="auth-text-group">
+            <div class="auth-name" id="authName">尚未登入 Google</div>
+            <div class="auth-sub" id="syncStatus">目前僅存於本機</div>
+          </div>
+        </div>
+        <button type="button" class="btn-google" id="loginBtn" onclick="signInWithGoogle()">Google 登入</button>
+        <button type="button" class="btn-logout" id="logoutBtn" style="display:none;" onclick="signOutGoogle()">登出</button>
+      </div>
+
       <div class="search-box">
         <input
           type="text"
@@ -431,13 +550,38 @@
   <div class="toast" id="toast"></div>
 
   <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyChua6Tudk8LIckZ7mn03RXnAT83BanzTY",
+      authDomain: "kent-workspace.firebaseapp.com",
+      databaseURL: "https://kent-workspace-default-rtdb.firebaseio.com",
+      projectId: "kent-workspace",
+      storageBucket: "kent-workspace.firebasestorage.app",
+      messagingSenderId: "309441104197",
+      appId: "1:309441104197:web:a386212205c7b14a69d62c",
+      measurementId: "G-G5DBDE2989"
+    };
+
     const STORAGE_KEY = 'easynote_v1_data';
     let notes = [];
     let currentNoteId = null;
 
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+    let unsubscribeSnapshot = null;
+    let saveTimer = null;
+    let isApplyingRemoteUpdate = false;
+
     function nowFormatted() {
       const d = new Date();
       return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+    }
+
+    function setSyncStatus(state, text) {
+      const el = document.getElementById('syncStatus');
+      if (!el) return;
+      el.className = `auth-sub ${state || ''}`;
+      el.textContent = text;
     }
 
     function showToast(msg) {
@@ -448,23 +592,30 @@
       showToast._timer = setTimeout(() => toast.classList.remove('show'), 2200);
     }
 
+    function getDefaultNotes() {
+      return [{
+        id: 'note_' + Date.now(),
+        title: '歡迎使用全螢幕電子便簽本',
+        content: '<p><strong>【使用說明】</strong></p><ul><li>手機、平板、PC 皆自動適配全螢幕排版。</li><li>點擊上方工具列可快速插入「• 要點」、「1. 編號」或切換<span style="color:#ef4444;">重點文字顏色</span>。</li></ul><p><strong>【分享功能】</strong></p><ul><li>點擊「📋 複製分享」可一鍵複製整頁文字傳送至 LINE。</li><li>點擊「🖼️ 整頁長圖」可將整篇長筆記完整轉成圖片保存或分享。</li></ul>',
+        updatedAt: nowFormatted()
+      }];
+    }
+
+    function getCacheKey() {
+      return currentUser ? `${STORAGE_KEY}_${currentUser.uid}` : STORAGE_KEY;
+    }
+
     function loadNotes() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(getCacheKey()) || localStorage.getItem(STORAGE_KEY);
         notes = raw ? JSON.parse(raw) : [];
       } catch (e) {
         notes = [];
       }
 
       if (!notes.length) {
-        const defaultNote = {
-          id: 'note_' + Date.now(),
-          title: '歡迎使用全螢幕電子便簽本',
-          content: '<p><strong>【使用說明】</strong></p><ul><li>手機、平板、PC 皆自動適配全螢幕排版。</li><li>點擊上方工具列可快速插入「• 要點」、「1. 編號」或切換<span style="color:#ef4444;">重點文字顏色</span>。</li></ul><p><strong>【分享功能】</strong></p><ul><li>點擊「📋 複製分享」可一鍵複製整頁文字傳送至 LINE。</li><li>點擊「🖼️ 整頁長圖」可將整篇長筆記完整轉成圖片保存或分享。</li></ul>',
-          updatedAt: nowFormatted()
-        };
-        notes.push(defaultNote);
-        saveAllNotes();
+        notes = getDefaultNotes();
+        saveAllNotes(false);
       }
 
       currentNoteId = notes[0].id;
@@ -472,8 +623,159 @@
       loadNoteToEditor(currentNoteId);
     }
 
-    function saveAllNotes() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+    function getUserDocRef() {
+      if (!db || !currentUser) return null;
+      return db.collection('users').doc(currentUser.uid).collection('easynote').doc('workspace');
+    }
+
+    async function pushToCloud() {
+      const docRef = getUserDocRef();
+      if (!docRef) return;
+      setSyncStatus('syncing', '同步至 Google 帳號中...');
+      try {
+        await docRef.set({
+          email: currentUser.email || '',
+          displayName: currentUser.displayName || '',
+          notes: notes,
+          updatedAt: nowFormatted()
+        });
+        setSyncStatus('synced', '已同步至 Google 帳號');
+      } catch (err) {
+        console.error('雲端寫入失敗:', err);
+        setSyncStatus('error', '雲端同步失敗（請檢查規則）');
+      }
+    }
+
+    function saveAllNotes(syncCloud = true) {
+      try {
+        localStorage.setItem(getCacheKey(), JSON.stringify(notes));
+      } catch (e) {}
+
+      if (!syncCloud || isApplyingRemoteUpdate || !currentUser) return;
+      clearTimeout(saveTimer);
+      setSyncStatus('syncing', '待同步...');
+      saveTimer = setTimeout(pushToCloud, 400);
+    }
+
+    function subscribeUserNotes() {
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+      const docRef = getUserDocRef();
+      if (!docRef) return;
+
+      setSyncStatus('syncing', '正在同步雲端便簽...');
+      unsubscribeSnapshot = docRef.onSnapshot((docSnap) => {
+        if (docSnap.metadata.hasPendingWrites) return;
+
+        if (docSnap.exists && Array.isArray(docSnap.data().notes) && docSnap.data().notes.length) {
+          isApplyingRemoteUpdate = true;
+          notes = docSnap.data().notes;
+          saveAllNotes(false);
+
+          if (!notes.some(n => n.id === currentNoteId)) {
+            currentNoteId = notes[0].id;
+          }
+          renderNoteList();
+
+          const activeEl = document.activeElement;
+          const isTyping = activeEl && (activeEl.id === 'noteEditor' || activeEl.id === 'noteTitle');
+          if (!isTyping) {
+            loadNoteToEditor(currentNoteId);
+          }
+          isApplyingRemoteUpdate = false;
+          setSyncStatus('synced', '已同步至 Google 帳號');
+        } else {
+          pushToCloud();
+        }
+      }, (err) => {
+        console.error('雲端監聽失敗:', err);
+        setSyncStatus('error', '同步權限或網路異常');
+      });
+    }
+
+    function renderAuthUI(user) {
+      const nameEl = document.getElementById('authName');
+      const avatarEl = document.getElementById('authAvatar');
+      const loginBtn = document.getElementById('loginBtn');
+      const logoutBtn = document.getElementById('logoutBtn');
+
+      if (user) {
+        nameEl.textContent = user.displayName || user.email || 'Google 使用者';
+        loginBtn.style.display = 'none';
+        logoutBtn.style.display = 'inline-block';
+        if (user.photoURL) {
+          avatarEl.innerHTML = `<img src="${escapeHtml(user.photoURL)}" alt="avatar" style="width:28px;height:28px;border-radius:50%;object-fit:cover;">`;
+        } else {
+          avatarEl.textContent = '✅';
+        }
+      } else {
+        nameEl.textContent = '尚未登入 Google';
+        avatarEl.textContent = '👤';
+        loginBtn.style.display = 'inline-block';
+        logoutBtn.style.display = 'none';
+        setSyncStatus('', '目前僅存於本機');
+      }
+    }
+
+    async function signInWithGoogle() {
+      if (!auth) {
+        showToast('Firebase 尚未初始化完成');
+        return;
+      }
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      try {
+        await auth.signInWithPopup(provider);
+        showToast('✅ Google 登入成功');
+      } catch (err) {
+        console.error('Google 登入失敗:', err);
+        if (err.code === 'auth/popup-blocked') {
+          await auth.signInWithRedirect(provider);
+        } else if (err.code !== 'auth/popup-closed-by-user') {
+          showToast('Google 登入失敗，請確認已啟用 Google 登入與授權網域');
+        }
+      }
+    }
+
+    async function signOutGoogle() {
+      if (!auth) return;
+      try {
+        await auth.signOut();
+        showToast('已登出 Google 帳號');
+      } catch (err) {
+        showToast('登出失敗');
+      }
+    }
+
+    function initFirebaseSync() {
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        auth = firebase.auth();
+        db = firebase.firestore();
+
+        auth.onAuthStateChanged((user) => {
+          currentUser = user || null;
+          renderAuthUI(currentUser);
+
+          if (currentUser) {
+            loadNotes();
+            subscribeUserNotes();
+          } else {
+            if (unsubscribeSnapshot) {
+              unsubscribeSnapshot();
+              unsubscribeSnapshot = null;
+            }
+            loadNotes();
+          }
+        });
+      } catch (err) {
+        console.error('Firebase 初始化失敗:', err);
+        setSyncStatus('error', 'Firebase 初始化失敗');
+      }
     }
 
     function createNote() {
@@ -485,7 +787,7 @@
       };
       notes.unshift(newNote);
       currentNoteId = newNote.id;
-      saveAllNotes();
+      saveAllNotes(true);
       renderNoteList();
       loadNoteToEditor(newNote.id);
       document.getElementById('noteTitle').focus();
@@ -501,12 +803,13 @@
     }
 
     function saveCurrentNote() {
+      if (isApplyingRemoteUpdate) return;
       const note = notes.find(n => n.id === currentNoteId);
       if (!note) return;
       note.title = document.getElementById('noteTitle').value.trim() || '未命名便簽';
       note.content = document.getElementById('noteEditor').innerHTML;
       note.updatedAt = nowFormatted();
-      saveAllNotes();
+      saveAllNotes(true);
       renderNoteList();
     }
 
@@ -517,7 +820,7 @@
       }
       notes = notes.filter(n => n.id !== currentNoteId);
       currentNoteId = notes[0].id;
-      saveAllNotes();
+      saveAllNotes(true);
       renderNoteList();
       loadNoteToEditor(currentNoteId);
       showToast('已刪除便簽');
@@ -630,6 +933,7 @@
     }
 
     loadNotes();
+    initFirebaseSync();
   </script>
 </body>
 </html>
