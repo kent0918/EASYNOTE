@@ -277,6 +277,7 @@
       padding: 12px 24px;
       border-bottom: 1px solid var(--border-color);
       background: #ffffff;
+      z-index: 2;
     }
 
     .tool-group {
@@ -293,7 +294,8 @@
       margin: 0 4px;
     }
 
-    .tool-btn {
+    .tool-btn,
+    .paper-select {
       background: #ffffff;
       border: 1px solid var(--border-color);
       border-radius: 8px;
@@ -307,9 +309,15 @@
       transition: background 0.15s ease, border-color 0.15s ease;
     }
 
-    .tool-btn:hover {
+    .tool-btn:hover,
+    .paper-select:hover {
       background: #f8fafc;
       border-color: #cbd5e1;
+    }
+
+    .paper-select:focus {
+      outline: none;
+      border-color: var(--primary);
     }
 
     .tool-btn.active {
@@ -364,6 +372,7 @@
       overflow-y: auto;
       padding: 28px 36px 60px;
       background: #ffffff;
+      transition: background-color 0.2s ease;
     }
 
     .note-title-input {
@@ -393,6 +402,90 @@
 
     .note-editor p {
       margin: 8px 0;
+    }
+
+    /* 紙張樣式：空白 */
+    .note-paper.paper-blank {
+      background-color: #ffffff;
+      background-image: none;
+    }
+
+    .note-paper.paper-blank .note-editor {
+      writing-mode: horizontal-tb;
+      line-height: 1.8;
+    }
+
+    /* 紙張樣式：信紙橫條底線 */
+    .note-paper.paper-lined {
+      background-color: #fffdf7;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 31px,
+        #e2e8f0 31px,
+        #e2e8f0 32px
+      );
+      background-position: 0 74px;
+    }
+
+    .note-paper.paper-lined .note-title-input {
+      line-height: 32px;
+      margin-bottom: 10px;
+    }
+
+    .note-paper.paper-lined .note-editor {
+      writing-mode: horizontal-tb;
+      line-height: 32px;
+    }
+
+    .note-paper.paper-lined .note-editor p,
+    .note-paper.paper-lined .note-editor ul,
+    .note-paper.paper-lined .note-editor ol {
+      margin: 0;
+    }
+
+    /* 紙張樣式：方格底紋 */
+    .note-paper.paper-grid {
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.18) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.18) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    .note-paper.paper-grid .note-editor {
+      writing-mode: horizontal-tb;
+      line-height: 28px;
+    }
+
+    /* 紙張樣式：直式暖黃底色 */
+    .note-paper.paper-vertical-warm {
+      background-color: #fdf6e3;
+      background-image: none;
+    }
+
+    .note-paper.paper-vertical-warm .note-editor {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      min-height: 360px;
+      max-height: calc(100vh - 200px);
+      line-height: 2.1;
+      letter-spacing: 0.06em;
+    }
+
+    /* 紙張樣式：直式淡藍底色 */
+    .note-paper.paper-vertical-blue {
+      background-color: #eef6ff;
+      background-image: none;
+    }
+
+    .note-paper.paper-vertical-blue .note-editor {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      min-height: 360px;
+      max-height: calc(100vh - 200px);
+      line-height: 2.1;
+      letter-spacing: 0.06em;
     }
 
     /* 提示訊息 */
@@ -476,6 +569,25 @@
 
         <div class="tool-divider"></div>
 
+        <!-- 紙張頁面樣式選擇 -->
+        <div class="tool-group">
+          <select
+            id="paperStyleSelect"
+            class="paper-select"
+            aria-label="選擇紙張樣式"
+            title="選擇紙張樣式"
+            onchange="changePaperStyle(this.value)"
+          >
+            <option value="blank">📄 空白紙張</option>
+            <option value="lined">📜 信紙橫條底線</option>
+            <option value="grid">🧮 方格筆記</option>
+            <option value="vertical-warm">🏮 直式暖黃底色</option>
+            <option value="vertical-blue">🌊 直式淡藍底色</option>
+          </select>
+        </div>
+
+        <div class="tool-divider"></div>
+
         <!-- 文字顏色區 -->
         <div class="tool-group" aria-label="文字顏色">
           <button
@@ -529,7 +641,7 @@
         </div>
       </div>
 
-      <section class="note-paper" id="notePaper">
+      <section class="note-paper paper-blank" id="notePaper">
         <input
           type="text"
           id="noteTitle"
@@ -562,6 +674,8 @@
     };
 
     const STORAGE_KEY = 'easynote_v1_data';
+    const PAPER_STYLES = ['blank', 'lined', 'grid', 'vertical-warm', 'vertical-blue'];
+
     let notes = [];
     let currentNoteId = null;
 
@@ -592,11 +706,42 @@
       showToast._timer = setTimeout(() => toast.classList.remove('show'), 2200);
     }
 
+    function normalizePaperStyle(style) {
+      return PAPER_STYLES.includes(style) ? style : 'blank';
+    }
+
+    function applyPaperStyleClass(style) {
+      const paper = document.getElementById('notePaper');
+      const select = document.getElementById('paperStyleSelect');
+      const validStyle = normalizePaperStyle(style);
+
+      PAPER_STYLES.forEach(s => paper.classList.remove(`paper-${s}`));
+      paper.classList.add(`paper-${validStyle}`);
+
+      if (select && select.value !== validStyle) {
+        select.value = validStyle;
+      }
+    }
+
+    function changePaperStyle(style) {
+      const validStyle = normalizePaperStyle(style);
+      const note = notes.find(n => n.id === currentNoteId);
+      if (note) {
+        note.paperStyle = validStyle;
+        note.updatedAt = nowFormatted();
+      }
+      applyPaperStyleClass(validStyle);
+      saveAllNotes(true);
+      renderNoteList();
+      showToast('已切換紙張樣式');
+    }
+
     function getDefaultNotes() {
       return [{
         id: 'note_' + Date.now(),
         title: '歡迎使用全螢幕電子便簽本',
-        content: '<p><strong>【使用說明】</strong></p><ul><li>手機、平板、PC 皆自動適配全螢幕排版。</li><li>點擊上方工具列可快速插入「• 要點」、「1. 編號」或切換<span style="color:#ef4444;">重點文字顏色</span>。</li></ul><p><strong>【分享功能】</strong></p><ul><li>點擊「📋 複製分享」可一鍵複製整頁文字傳送至 LINE。</li><li>點擊「🖼️ 整頁長圖」可將整篇長筆記完整轉成圖片保存或分享。</li></ul>',
+        paperStyle: 'blank',
+        content: '<p><strong>【使用說明】</strong></p><ul><li>手機、平板、PC 皆自動適配全螢幕排版。</li><li>點擊上方工具列可快速插入「• 要點」、「1. 編號」或切換<span style="color:#ef4444;">重點文字顏色</span>。</li><li>可自由切換空白、信紙橫條底線、方格或直式底色紙張。</li></ul><p><strong>【分享功能】</strong></p><ul><li>點擊「📋 複製分享」可一鍵複製整頁文字傳送至 LINE。</li><li>點擊「🖼️ 整頁長圖」可將整篇長筆記完整轉成圖片保存或分享。</li></ul>',
         updatedAt: nowFormatted()
       }];
     }
@@ -616,6 +761,11 @@
       if (!notes.length) {
         notes = getDefaultNotes();
         saveAllNotes(false);
+      } else {
+        notes = notes.map(n => ({
+          ...n,
+          paperStyle: normalizePaperStyle(n.paperStyle)
+        }));
       }
 
       currentNoteId = notes[0].id;
@@ -671,7 +821,10 @@
 
         if (docSnap.exists && Array.isArray(docSnap.data().notes) && docSnap.data().notes.length) {
           isApplyingRemoteUpdate = true;
-          notes = docSnap.data().notes;
+          notes = docSnap.data().notes.map(n => ({
+            ...n,
+            paperStyle: normalizePaperStyle(n.paperStyle)
+          }));
           saveAllNotes(false);
 
           if (!notes.some(n => n.id === currentNoteId)) {
@@ -683,6 +836,9 @@
           const isTyping = activeEl && (activeEl.id === 'noteEditor' || activeEl.id === 'noteTitle');
           if (!isTyping) {
             loadNoteToEditor(currentNoteId);
+          } else {
+            const currentNote = notes.find(n => n.id === currentNoteId);
+            if (currentNote) applyPaperStyleClass(currentNote.paperStyle);
           }
           isApplyingRemoteUpdate = false;
           setSyncStatus('synced', '已同步至 Google 帳號');
@@ -779,9 +935,11 @@
     }
 
     function createNote() {
+      const currentStyle = normalizePaperStyle(document.getElementById('paperStyleSelect').value);
       const newNote = {
         id: 'note_' + Date.now(),
         title: '未命名便簽',
+        paperStyle: currentStyle,
         content: '<p><br></p>',
         updatedAt: nowFormatted()
       };
@@ -799,6 +957,7 @@
       currentNoteId = note.id;
       document.getElementById('noteTitle').value = note.title;
       document.getElementById('noteEditor').innerHTML = note.content;
+      applyPaperStyleClass(note.paperStyle);
       renderNoteList();
     }
 
@@ -808,6 +967,7 @@
       if (!note) return;
       note.title = document.getElementById('noteTitle').value.trim() || '未命名便簽';
       note.content = document.getElementById('noteEditor').innerHTML;
+      note.paperStyle = normalizePaperStyle(note.paperStyle || document.getElementById('paperStyleSelect').value);
       note.updatedAt = nowFormatted();
       saveAllNotes(true);
       renderNoteList();
@@ -914,11 +1074,12 @@
 
     async function exportLongImage() {
       const paper = document.getElementById('notePaper');
+      const computedBg = getComputedStyle(paper).backgroundColor;
       showToast('正在產生整頁長圖...');
       try {
         const canvas = await html2canvas(paper, {
           scale: 2,
-          backgroundColor: '#ffffff',
+          backgroundColor: computedBg || '#ffffff',
           useCORS: true
         });
         const link = document.createElement('a');
