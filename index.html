@@ -473,6 +473,26 @@
       letter-spacing: 0.06em;
     }
 
+    .note-paper.paper-vertical-warm .note-editor ol,
+    .note-paper.paper-vertical-warm .note-editor ul {
+      list-style-position: inside;
+      padding-right: 12px;
+      padding-left: 0;
+      margin: 0 8px;
+    }
+
+    .note-paper.paper-vertical-warm .note-editor ol {
+      list-style-type: cjk-ideographic;
+    }
+
+    .note-paper.paper-vertical-warm .note-editor li {
+      margin-bottom: 6px;
+    }
+
+    .note-paper.paper-vertical-warm .note-editor li::marker {
+      font-feature-settings: "halt" 0;
+    }
+
     /* 紙張樣式：直式淡藍底色 */
     .note-paper.paper-vertical-blue {
       background-color: #eef6ff;
@@ -486,6 +506,26 @@
       max-height: calc(100vh - 200px);
       line-height: 2.1;
       letter-spacing: 0.06em;
+    }
+
+    .note-paper.paper-vertical-blue .note-editor ol,
+    .note-paper.paper-vertical-blue .note-editor ul {
+      list-style-position: inside;
+      padding-right: 12px;
+      padding-left: 0;
+      margin: 0 8px;
+    }
+
+    .note-paper.paper-vertical-blue .note-editor ol {
+      list-style-type: cjk-ideographic;
+    }
+
+    .note-paper.paper-vertical-blue .note-editor li {
+      margin-bottom: 6px;
+    }
+
+    .note-paper.paper-vertical-blue .note-editor li::marker {
+      font-feature-settings: "halt" 0;
     }
 
     /* 提示訊息 */
