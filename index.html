@@ -732,13 +732,15 @@
   <button onclick="annoTool='pen'">✏️手寫</button>
   <button onclick="annoTool='move'">✥移動標記</button>
   <button onclick="annoText()">T文字</button>
-  <button onclick="annoSym('單孔面板','#0000ff')">單孔面板</button>
-  <button onclick="annoSym('雙孔面板','#006400')">雙孔面板</button>
-  <button onclick="annoSym('三孔面板','#ff0000')">三孔面板</button>
-  <button onclick="annoSym('四孔面板','#ff00ff')">四孔面板</button>
-  <button onclick="annoSym('單孔DVO','#0000ff')">單孔DVO</button>
-  <button onclick="annoSym('雙孔DVO','#006400')">雙孔DVO</button>
+  <button onclick="annoSymbol('1','circle','#0000ff')">單孔面板</button>
+  <button onclick="annoSymbol('2','circle','#006400')">雙孔面板</button>
+  <button onclick="annoSymbol('3','circle','#ff0000')">三孔面板</button>
+  <button onclick="annoSymbol('4','circle','#ff00ff')">四孔面板</button>
+  <button onclick="annoSymbol('1','square','#0000ff')">單孔DVO</button>
+  <button onclick="annoSymbol('2','square','#006400')">雙孔DVO</button>
   <input type="color" id="annoColor" value="#ff0000">
+  <button onclick="annoNudge(-5,0)">←</button><button onclick="annoNudge(5,0)">→</button>
+  <button onclick="annoNudge(0,-5)">↑</button><button onclick="annoNudge(0,5)">↓</button>
   <button onclick="annoUndo()">↩復原</button>
   <button onclick="annoSave()" style="background:#16a34a;color:#fff">✓完成</button>
   <button onclick="annoClose()">取消</button>
@@ -1155,12 +1157,31 @@
       annoMarks.forEach(m=>{
         if(m.type==='path'){x.strokeStyle=m.color;x.lineWidth=Math.max(3,c.width/300);x.lineJoin='round';x.beginPath();
           m.pts.forEach((pt,i)=>i?x.lineTo(pt[0],pt[1]):x.moveTo(pt[0],pt[1]));x.stroke();}
+        else if(m.type==='symbol'){
+          const r=Math.max(16,c.height*0.0105);
+          x.strokeStyle=m.color;x.fillStyle='#fff';x.lineWidth=Math.max(2,r/6);
+          x.beginPath();
+          if(m.shape==='circle')x.arc(m.x,m.y,r,0,7);else x.rect(m.x-r,m.y-r,r*2,r*2);
+          x.fill();x.stroke();
+          x.fillStyle=m.color;x.font='bold '+(r*1.3)+'px sans-serif';
+          x.textAlign='center';x.textBaseline='middle';x.fillText(m.digit,m.x,m.y);
+          x.textAlign='left';x.textBaseline='alphabetic';
+        }
         else{x.fillStyle=m.color;x.font='bold '+Math.max(20,c.width/25)+'px sans-serif';
           x.fillText(m.text,m.x,m.y);}
       });
     }
     function annoPos(e){const c=document.getElementById('annoCanvas'),r=c.getBoundingClientRect();
       return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height];}
+
+    let annoSelected=null;
+    function annoSymbol(digit,shape,color){
+      const c=document.getElementById('annoCanvas');
+      const m={type:'symbol',digit,shape,color,x:c.width/2,y:c.height/2};
+      annoMarks.push(m);annoSelected=m;annoTool='move';annoDraw();
+      showToast('拖曳移動，方向鍵微調');
+    }
+    function annoNudge(dx,dy){if(annoSelected){annoSelected.x+=dx;annoSelected.y+=dy;annoDraw();}}
     function annoText(){const t=prompt('輸入文字');if(t)annoSym(t,document.getElementById('annoColor').value);}
     function annoSym(text,color){
       const c=document.getElementById('annoCanvas');
@@ -1179,7 +1200,7 @@
         const [px,py]=annoPos(e);c.setPointerCapture(e.pointerId);
         if(annoTool==='pen'){annoDrawing=true;
           annoMarks.push({type:'path',color:document.getElementById('annoColor').value,pts:[[px,py]]});}
-        else{annoDrag=[...annoMarks].reverse().find(m=>m.type==='text'&&Math.abs(m.x-px)<200&&Math.abs(m.y-py)<80);}
+        else{annoDrag=[...annoMarks].reverse().find(m=>m.type!=='path'&&Math.abs(m.x-px)<200&&Math.abs(m.y-py)<200);annoSelected=annoDrag;}
       });
       c.addEventListener('pointermove',e=>{
         const [px,py]=annoPos(e);
