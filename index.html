@@ -1197,7 +1197,7 @@
       const c=document.getElementById('annoCanvas');
       const m={type:'symbol',digit,shape,color,scale:(+document.getElementById('annoSymSize').value||100)/100,x:c.width/2,y:c.height/2};
       annoMarks.push(m);annoSelected=m;annoTool='move';annoDraw();
-      showToast('拖曳移動，方向鍵微調');
+      showToast('拖曳移動標記');
     }
     function annoSymResize(v){if(annoSelected&&annoSelected.type==='symbol'){annoSelected.scale=v/100;annoDraw();}}
     function annoNudge(dx,dy){if(annoSelected){annoSelected.x+=dx;annoSelected.y+=dy;annoDraw();}}
@@ -1205,7 +1205,7 @@
     function annoSym(text,color){
       const c=document.getElementById('annoCanvas');
       annoMarks.push({type:'text',text,color,x:c.width/2-60,y:c.height/2});annoDraw();
-      annoTool='move';showToast('拖曳可移動標記');
+      annoTool='move';showToast('拖曳移動標記');
     }
     function annoUndo(){annoMarks.pop();annoDraw();}
     function annoClose(){document.getElementById('anno').style.display='none';}
