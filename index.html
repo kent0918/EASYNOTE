@@ -722,9 +722,31 @@
   <div id="imgSizer" style="display:none;position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:12px 18px;border-radius:14px;z-index:99;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.4)">
 <span>圖片大小</span><input type="range" id="imgSizeRange" min="10" max="100" value="100" style="width:180px">
 <span id="imgSizeVal">100%</span>
+<button type="button" onclick="openAnnotate()" style="background:#dc2626;color:#fff;border:0;border-radius:8px;padding:6px 10px">✎ 標註</button>
 <button type="button" onclick="imgLayout('side')" style="background:#374151;color:#fff;border:0;border-radius:8px;padding:6px 10px">文字在旁邊</button>
 <button type="button" onclick="imgLayout('below')" style="background:#374151;color:#fff;border:0;border-radius:8px;padding:6px 10px">文字在下面</button>
 <button type="button" onclick="closeSizer()" style="background:#2563eb;color:#fff;border:0;border-radius:8px;padding:6px 12px">完成</button></div>
+
+<div id="anno" style="display:none;position:fixed;inset:0;background:#111;z-index:200;flex-direction:column">
+ <div style="display:flex;gap:6px;flex-wrap:wrap;padding:8px;background:#1f2937">
+  <button onclick="annoTool='pen'">✏️手寫</button>
+  <button onclick="annoTool='move'">✥移動標記</button>
+  <button onclick="annoText()">T文字</button>
+  <button onclick="annoSym('單孔面板','#0000ff')">單孔面板</button>
+  <button onclick="annoSym('雙孔面板','#006400')">雙孔面板</button>
+  <button onclick="annoSym('三孔面板','#ff0000')">三孔面板</button>
+  <button onclick="annoSym('四孔面板','#ff00ff')">四孔面板</button>
+  <button onclick="annoSym('單孔DVO','#0000ff')">單孔DVO</button>
+  <button onclick="annoSym('雙孔DVO','#006400')">雙孔DVO</button>
+  <input type="color" id="annoColor" value="#ff0000">
+  <button onclick="annoUndo()">↩復原</button>
+  <button onclick="annoSave()" style="background:#16a34a;color:#fff">✓完成</button>
+  <button onclick="annoClose()">取消</button>
+ </div>
+ <div style="flex:1;overflow:auto;display:flex;align-items:flex-start;justify-content:center">
+  <canvas id="annoCanvas" style="max-width:100%;touch-action:none;background:#fff"></canvas>
+ </div>
+</div>
 <div class="toast" id="toast"></div>
 
   <script>
@@ -1113,6 +1135,74 @@
       document.getElementById('noteEditor').addEventListener('click',e=>{
         if(e.target.tagName==='IMG')selectImg(e.target);
       });
+    });
+
+    let annoTool='pen',annoMarks=[],annoBase=null,annoDrag=null,annoDrawing=false,annoHist=[];
+    function openAnnotate(){
+      if(!selectedImg)return;
+      annoBase=new Image();
+      annoBase.onload=()=>{
+        const c=document.getElementById('annoCanvas');
+        c.width=annoBase.naturalWidth;c.height=annoBase.naturalHeight;
+        annoMarks=[];annoHist=[];annoDraw();
+        document.getElementById('anno').style.display='flex';
+      };
+      annoBase.src=selectedImg.src;
+    }
+    function annoDraw(){
+      const c=document.getElementById('annoCanvas'),x=c.getContext('2d');
+      x.drawImage(annoBase,0,0);
+      annoMarks.forEach(m=>{
+        if(m.type==='path'){x.strokeStyle=m.color;x.lineWidth=Math.max(3,c.width/300);x.lineJoin='round';x.beginPath();
+          m.pts.forEach((pt,i)=>i?x.lineTo(pt[0],pt[1]):x.moveTo(pt[0],pt[1]));x.stroke();}
+        else{x.fillStyle=m.color;x.font='bold '+Math.max(20,c.width/25)+'px sans-serif';
+          x.fillText(m.text,m.x,m.y);}
+      });
+    }
+    function annoPos(e){const c=document.getElementById('annoCanvas'),r=c.getBoundingClientRect();
+      return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height];}
+    function annoText(){const t=prompt('輸入文字');if(t)annoSym(t,document.getElementById('annoColor').value);}
+    function annoSym(text,color){
+      const c=document.getElementById('annoCanvas');
+      annoMarks.push({type:'text',text,color,x:c.width/2-60,y:c.height/2});annoDraw();
+      annoTool='move';showToast('拖曳可移動標記');
+    }
+    function annoUndo(){annoMarks.pop();annoDraw();}
+    function annoClose(){document.getElementById('anno').style.display='none';}
+    function annoSave(){
+      selectedImg.src=document.getElementById('annoCanvas').toDataURL('image/jpeg',0.85);
+      annoClose();saveCurrentNote();showToast('標註已儲存');
+    }
+    document.addEventListener('DOMContentLoaded',()=>{
+      const c=document.getElementById('annoCanvas');
+      c.addEventListener('pointerdown',e=>{
+        const [px,py]=annoPos(e);c.setPointerCapture(e.pointerId);
+        if(annoTool==='pen'){annoDrawing=true;
+          annoMarks.push({type:'path',color:document.getElementById('annoColor').value,pts:[[px,py]]});}
+        else{annoDrag=[...annoMarks].reverse().find(m=>m.type==='text'&&Math.abs(m.x-px)<200&&Math.abs(m.y-py)<80);}
+      });
+      c.addEventListener('pointermove',e=>{
+        const [px,py]=annoPos(e);
+        if(annoDrawing){annoMarks[annoMarks.length-1].pts.push([px,py]);annoDraw();}
+        else if(annoDrag){annoDrag.x=px;annoDrag.y=py;annoDraw();}
+      });
+      c.addEventListener('pointerup',()=>{annoDrawing=false;annoDrag=null;});
+    });
+
+    document.addEventListener('DOMContentLoaded',()=>{
+      let dragImg=null,sx=0,sy=0,ox=0,oy=0;
+      const ed=document.getElementById('noteEditor');
+      ed.addEventListener('pointerdown',e=>{
+        if(e.target.tagName!=='IMG'||!e.altKey)return;
+        dragImg=e.target;sx=e.clientX;sy=e.clientY;
+        const m=/translate\((-?\d+)px,(-?\d+)px\)/.exec(dragImg.style.transform||'');
+        ox=m?+m[1]:0;oy=m?+m[2]:0;e.preventDefault();
+      });
+      ed.addEventListener('pointermove',e=>{
+        if(!dragImg)return;
+        dragImg.style.transform='translate('+(ox+e.clientX-sx)+'px,'+(oy+e.clientY-sy)+'px)';
+      });
+      ed.addEventListener('pointerup',()=>{if(dragImg){dragImg=null;saveCurrentNote();}});
     });
     async function fileToImg(file){
       const bmp=await createImageBitmap(file);
