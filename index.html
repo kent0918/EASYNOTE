@@ -734,6 +734,16 @@
 <button type="button" onclick="imgLayout('below')" style="background:#374151;color:#fff;border:0;border-radius:8px;padding:6px 10px">文字在下面</button>
 <button type="button" onclick="closeSizer()" style="background:#2563eb;color:#fff;border:0;border-radius:8px;padding:6px 12px">完成</button></div>
 
+
+<div id="signPad" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:300;flex-direction:column;align-items:center;justify-content:center;gap:12px">
+ <div style="color:#fff;font-size:20px">請簽名</div>
+ <canvas id="signCanvas" width="900" height="450" style="background:#fff;border-radius:12px;max-width:92vw;touch-action:none"></canvas>
+ <div style="display:flex;gap:10px">
+  <button onclick="signClear()" style="padding:10px 22px;border-radius:999px;border:0">清除重簽</button>
+  <button onclick="signCancel()" style="padding:10px 22px;border-radius:999px;border:0">取消</button>
+  <button onclick="signOk()" style="padding:10px 22px;border-radius:999px;border:0;background:#2563eb;color:#fff">確認</button>
+ </div>
+</div>
 <div id="anno" style="display:none;position:fixed;inset:0;background:#111;z-index:200;flex-direction:column">
  <div id="annoBar" style="display:flex;gap:6px;flex-wrap:wrap;padding:10px;background:linear-gradient(135deg,#1e293b,#334155);align-items:center">
   <button onclick="annoTool='pen'">✏️手寫</button>
@@ -1194,7 +1204,9 @@
           x.textAlign='center';x.textBaseline='middle';x.fillText(m.digit,m.x,m.y);
           x.textAlign='left';x.textBaseline='alphabetic';
         }
-        else{x.fillStyle=m.color;x.font='bold '+Math.max(20,c.width/25)+'px sans-serif';
+        else if(m.type==='img'){const w=c.width*0.35*(m.scale||1),h=w*m.img.height/m.img.width;
+          x.drawImage(m.img,m.x-w/2,m.y-h/2,w,h);}
+        else{x.fillStyle=m.color;x.font='bold '+Math.max(20,c.width/25)*(m.scale||1)+'px sans-serif';
           x.fillText(m.text,m.x,m.y);}
       });
     }
@@ -1208,23 +1220,41 @@
       annoMarks.push(m);annoSelected=m;annoTool='move';annoDraw();
       
     }
-    function annoSymResize(v){if(annoSelected&&annoSelected.type==='symbol'){annoSelected.scale=v/100;annoDraw();}}
+    function annoSymResize(v){if(annoSelected&&(annoSelected.type==='symbol'||annoSelected.type==='text'||annoSelected.type==='img')){annoSelected.scale=v/100;annoDraw();}}
     function annoNudge(dx,dy){if(annoSelected){annoSelected.x+=dx;annoSelected.y+=dy;annoDraw();}}
     function annoText(){const t=prompt('輸入文字');if(t)annoSym(t,document.getElementById('annoColor').value);}
     function annoSym(text,color){
       const c=document.getElementById('annoCanvas');
-      annoMarks.push({type:'text',text,color,x:c.width/2-60,y:c.height/2});annoDraw();
+      const m={type:'text',text,color,scale:1,x:c.width/2-60,y:c.height/2};annoMarks.push(m);annoSelected=m;annoDraw();
       annoTool='move';
     }
     function annoUndo(){annoMarks.pop();annoDraw();}
     function annoClose(){document.getElementById('anno').style.display='none';}
 
     function annoQuick(t){annoSym(t,'#000000');}
-    function annoSign(){
-      const c=document.getElementById('annoCanvas');
-      annoTool='pen';document.getElementById('annoColor').value='#000000';
-      showToast('直接在圖上簽名');
+
+    function annoSign(){document.getElementById('signPad').style.display='flex';signClear();}
+    function signClear(){const c=document.getElementById('signCanvas');c.getContext('2d').clearRect(0,0,c.width,c.height);}
+    function signCancel(){document.getElementById('signPad').style.display='none';}
+    function signOk(){
+      const sc=document.getElementById('signCanvas');
+      const img=new Image();
+      img.onload=()=>{const c=document.getElementById('annoCanvas');
+        const m={type:'img',img,scale:1,x:c.width/2,y:c.height/2};
+        annoMarks.push(m);annoSelected=m;annoTool='move';annoDraw();};
+      img.src=sc.toDataURL('image/png');
+      signCancel();
     }
+    document.addEventListener('DOMContentLoaded',()=>{
+      const c=document.getElementById('signCanvas');let down=false,last=null;
+      const pos=e=>{const r=c.getBoundingClientRect();
+        return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height];};
+      c.addEventListener('pointerdown',e=>{down=true;last=pos(e);c.setPointerCapture(e.pointerId);});
+      c.addEventListener('pointermove',e=>{if(!down)return;const p=pos(e),x=c.getContext('2d');
+        x.strokeStyle='#000';x.lineWidth=5;x.lineCap='round';x.beginPath();
+        x.moveTo(last[0],last[1]);x.lineTo(p[0],p[1]);x.stroke();last=p;});
+      c.addEventListener('pointerup',()=>down=false);
+    });
     async function annoExport(kind){
       annoDraw();
       const c=document.getElementById('annoCanvas');
