@@ -730,7 +730,7 @@
 <div id="anno" style="display:none;position:fixed;inset:0;background:#111;z-index:200;flex-direction:column">
  <div style="display:flex;gap:6px;flex-wrap:wrap;padding:8px;background:#1f2937">
   <button onclick="annoTool='pen'">✏️手寫</button>
-  <button onclick="annoTool='move'">✥移動標記</button>
+  <button onclick="annoTool='line'">╱直線</button><button onclick="annoTool='rect'">▭框框</button><button onclick="annoTool='move'">✥移動標記</button>
   <button onclick="annoText()">T文字</button>
   <button onclick="annoSymbol('1','circle','#0000ff')">單孔面板</button>
   <button onclick="annoSymbol('2','circle','#006400')">雙孔面板</button>
@@ -739,6 +739,7 @@
   <button onclick="annoSymbol('1','square','#0000ff')">單孔DVO</button>
   <button onclick="annoSymbol('2','square','#006400')">雙孔DVO</button>
   <input type="color" id="annoColor" value="#ff0000">
+  <span style="color:#fff">線條粗細</span><input type="range" id="annoLineW" min="1" max="20" value="4">
   <span style="color:#fff">符號大小</span><input type="range" id="annoSymSize" min="30" max="300" value="100" oninput="annoSymResize(this.value)">
   <button onclick="annoUndo()">↩復原</button>
   <button onclick="annoSave()" style="background:#16a34a;color:#fff">✓完成</button>
@@ -1154,8 +1155,14 @@
       const c=document.getElementById('annoCanvas'),x=c.getContext('2d');
       x.drawImage(annoBase,0,0);
       annoMarks.forEach(m=>{
-        if(m.type==='path'){x.strokeStyle=m.color;x.lineWidth=Math.max(3,c.width/300);x.lineJoin='round';x.beginPath();
+        if(m.type==='path'){x.strokeStyle=m.color;x.lineWidth=(m.w||Math.max(3,c.width/300));x.lineJoin='round';x.beginPath();
           m.pts.forEach((pt,i)=>i?x.lineTo(pt[0],pt[1]):x.moveTo(pt[0],pt[1]));x.stroke();}
+        else if(m.type==='line'||m.type==='rect'){
+          x.strokeStyle=m.color;x.lineWidth=m.w||4;x.lineJoin='round';x.beginPath();
+          if(m.type==='line'){x.moveTo(m.x1,m.y1);x.lineTo(m.x2,m.y2);}
+          else x.rect(Math.min(m.x1,m.x2),Math.min(m.y1,m.y2),Math.abs(m.x2-m.x1),Math.abs(m.y2-m.y1));
+          x.stroke();
+        }
         else if(m.type==='symbol'){
           const r=Math.max(16,c.height*0.0105)*(m.scale||1);
           x.strokeStyle=m.color;x.fillStyle=m.color;x.lineWidth=Math.max(2,r/6);
@@ -1199,12 +1206,17 @@
       c.addEventListener('pointerdown',e=>{
         const [px,py]=annoPos(e);c.setPointerCapture(e.pointerId);
         if(annoTool==='pen'){annoDrawing=true;
-          annoMarks.push({type:'path',color:document.getElementById('annoColor').value,pts:[[px,py]]});}
+          annoMarks.push({type:'path',color:document.getElementById('annoColor').value,w:+document.getElementById('annoLineW').value*(document.getElementById('annoCanvas').width/800),pts:[[px,py]]});}
+        else if(annoTool==='line'||annoTool==='rect'){annoDrawing=true;
+          annoMarks.push({type:annoTool,color:document.getElementById('annoColor').value,
+            w:+document.getElementById('annoLineW').value*(document.getElementById('annoCanvas').width/800),
+            x1:px,y1:py,x2:px,y2:py});}
         else{annoDrag=[...annoMarks].reverse().find(m=>m.type!=='path'&&Math.abs(m.x-px)<200&&Math.abs(m.y-py)<200);annoSelected=annoDrag;}
       });
       c.addEventListener('pointermove',e=>{
         const [px,py]=annoPos(e);
-        if(annoDrawing){annoMarks[annoMarks.length-1].pts.push([px,py]);annoDraw();}
+        if(annoDrawing){const m=annoMarks[annoMarks.length-1];
+          if(m.type==='path')m.pts.push([px,py]);else{m.x2=px;m.y2=py;}annoDraw();}
         else if(annoDrag){annoDrag.x=px;annoDrag.y=py;annoDraw();}
       });
       c.addEventListener('pointerup',()=>{annoDrawing=false;annoDrag=null;});
