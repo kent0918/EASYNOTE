@@ -1249,17 +1249,20 @@
     document.addEventListener('DOMContentLoaded',()=>{
       const c=document.getElementById('annoCanvas');
 
-      let pinch=null,zoom=1;
+      let pinch=null,zoom=1,panX=0,panY=0,panMid=null;
       const ptrs=new Map();
       c.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,[e.clientX,e.clientY]);
         if(ptrs.size===2){annoDrawing=false;annoDrag=null;
-          const a=[...ptrs.values()];pinch=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);}});
+          const a=[...ptrs.values()];pinch=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);panMid=[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2];}});
       c.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,[e.clientX,e.clientY]);
         if(ptrs.size===2&&pinch){const a=[...ptrs.values()];
           const d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);
           zoom=Math.min(5,Math.max(0.5,zoom*d/pinch));pinch=d;
-          c.style.transform='scale('+zoom+')';}});
-      const clearPtr=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;};
+          const mid=[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2];
+          if(panMid){panX+=mid[0]-panMid[0];panY+=mid[1]-panMid[1];}
+          panMid=mid;
+          c.style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')';}});
+      const clearPtr=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2){pinch=null;panMid=null;}};
       c.addEventListener('pointerup',clearPtr);
       c.addEventListener('pointercancel',clearPtr);
       c.addEventListener('pointerdown',e=>{if(ptrs.size>1)return;
