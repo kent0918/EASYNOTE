@@ -898,9 +898,18 @@
       }
     }
 
+    function updateCapacity(){
+      const kb=Math.round(JSON.stringify(notes).length/1024);
+      let el=document.getElementById('capacityBar');
+      if(!el){el=document.createElement('div');el.id='capacityBar';
+        el.style.cssText='position:fixed;right:10px;bottom:10px;background:rgba(15,23,42,.85);color:#e2e8f0;padding:6px 12px;border-radius:999px;font-size:13px;z-index:150';
+        document.body.appendChild(el);}
+      el.textContent='容量 '+kb+'KB / 1024KB';
+      el.style.background=kb>900?'rgba(185,28,28,.9)':kb>700?'rgba(180,83,9,.9)':'rgba(15,23,42,.85)';
+    }
     function saveAllNotes(syncCloud = true) {
       try {
-        localStorage.setItem(getCacheKey(), JSON.stringify(notes));
+        localStorage.setItem(getCacheKey(), JSON.stringify(notes));updateCapacity();
       } catch (e) {}
 
       if (!syncCloud || isApplyingRemoteUpdate || !currentUser) return;
