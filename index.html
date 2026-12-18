@@ -704,6 +704,8 @@
   <div id="imgSizer" style="display:none;position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:12px 18px;border-radius:14px;z-index:99;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.4)">
 <span>圖片大小</span><input type="range" id="imgSizeRange" min="10" max="100" value="100" style="width:180px">
 <span id="imgSizeVal">100%</span>
+<button type="button" onclick="imgLayout('side')" style="background:#374151;color:#fff;border:0;border-radius:8px;padding:6px 10px">文字在旁邊</button>
+<button type="button" onclick="imgLayout('below')" style="background:#374151;color:#fff;border:0;border-radius:8px;padding:6px 10px">文字在下面</button>
 <button type="button" onclick="closeSizer()" style="background:#2563eb;color:#fff;border:0;border-radius:8px;padding:6px 12px">完成</button></div>
 <div class="toast" id="toast"></div>
 
@@ -1077,6 +1079,12 @@
       document.getElementById('imgSizeVal').textContent=w+'%';
       document.getElementById('imgSizer').style.display='flex';
     }
+    function imgLayout(mode){
+      if(!selectedImg)return;
+      if(mode==='side'){selectedImg.style.float='left';selectedImg.style.margin='0 12px 8px 0';}
+      else{selectedImg.style.float='none';selectedImg.style.margin='';}
+      saveCurrentNote();
+    }
     function closeSizer(){document.getElementById('imgSizer').style.display='none';selectedImg=null;saveCurrentNote();}
     document.addEventListener('DOMContentLoaded',()=>{
       document.getElementById('imgSizeRange').addEventListener('input',e=>{
@@ -1118,11 +1126,11 @@
       const ed=document.getElementById('noteEditor');
       for(const f of files){
         try{
-          showToast('匯入中：'+f.name);
+          showToast('匯入中…');
           const imgs=f.type==='application/pdf'?await pdfToImgs(f):[await fileToImg(f)];
           ed.innerHTML+=
             imgs.map(src=>'<p><img src="'+src+'" style="max-width:100%;width:100%;border-radius:8px;cursor:pointer" onclick="selectImg(this)"></p>').join('');
-        }catch(e){showToast('匯入失敗：'+f.name)}
+        }catch(e){showToast('匯入失敗，請再試一次')}
       }
       saveCurrentNote();showToast('匯入完成');
     }
