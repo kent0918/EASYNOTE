@@ -757,7 +757,7 @@
   <button onclick="annoSymbol('2','square','#16a34a')">雙孔DVO</button>
   <input type="color" id="annoColor" value="#ff0000">
   <span style="color:#fff">線條粗細</span><input type="range" id="annoLineW" min="1" max="20" value="4">
-  <span style="color:#fff">符號大小</span><input type="range" id="annoSymSize" min="30" max="300" value="100" oninput="annoSymResize(this.value)">
+  <span style="color:#fff">符號大小</span><input type="range" id="annoSymSize" min="10" max="300" value="60" oninput="annoSymResize(this.value)">
   <button onclick="annoUndo()">↩復原</button>
   <button onclick="annoQuick('單位人員簽名：')">單位人員簽名：</button>
   <button onclick="annoQuick('資訊室人員簽名：')">資訊室人員簽名：</button>
@@ -1196,7 +1196,7 @@
           x.stroke();
         }
         else if(m.type==='symbol'){
-          const r=Math.max(24,c.height*0.02)*(m.scale||1);
+          const r=Math.max(12,c.height*0.0105)*(m.scale||1);
           x.strokeStyle=m.color;x.fillStyle=m.color;x.lineWidth=Math.max(2,r/6);
           x.beginPath();
           if(m.shape==='circle')x.arc(m.x,m.y,r,0,7);else x.rect(m.x-r,m.y-r,r*2,r*2);
@@ -1256,11 +1256,13 @@
         x.moveTo(last[0],last[1]);x.lineTo(p[0],p[1]);x.stroke();last=p;});
       c.addEventListener('pointerup',()=>down=false);
     });
+    function localDateStr(){const d=new Date();return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');}
+    function exportBaseName(fallback){const img=(selectedImg&&selectedImg.dataset.name)?selectedImg:document.querySelector('#noteEditor img[data-name]');const raw=(img&&img.dataset.name)||fallback||'標註';return raw.replace(/\.[^.]+$/,'')+'_'+localDateStr();}
     async function annoExport(kind){
       annoDraw();
       const c=document.getElementById('annoCanvas');
       if(kind==='png'){
-        const a=document.createElement('a');a.download=((selectedImg&&selectedImg.dataset.name)||'標註').replace(/\.[^.]+$/,'')+'_'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'.png';
+        const a=document.createElement('a');a.download=exportBaseName('標註')+'.png';
         a.href=c.toDataURL('image/png');a.click();return;
       }
       if(!window.jspdf){
@@ -1271,7 +1273,7 @@
       const {jsPDF}=window.jspdf;
       const pdf=new jsPDF({orientation:c.width>c.height?'landscape':'portrait',unit:'px',format:[c.width,c.height]});
       pdf.addImage(c.toDataURL('image/jpeg',0.9),'JPEG',0,0,c.width,c.height);
-      pdf.save(((selectedImg&&selectedImg.dataset.name)||'標註').replace(/\.[^.]+$/,'')+'_'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'.pdf');
+      pdf.save(exportBaseName('標註')+'.pdf');
     }
     function annoSave(){
       selectedImg.src=document.getElementById('annoCanvas').toDataURL('image/jpeg',0.85);
@@ -1450,7 +1452,7 @@
         });
         const link = document.createElement('a');
         const title = (document.getElementById('noteTitle').value.trim() || '電子便簽');
-        link.download = `${title}.png`;
+        link.download = exportBaseName(title)+'.png';
         link.href = canvas.toDataURL('image/png');
         link.click();
         showToast('✅ 已下載整頁長圖');
