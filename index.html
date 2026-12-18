@@ -701,7 +701,11 @@
     </main>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <div id="imgSizer" style="display:none;position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;padding:12px 18px;border-radius:14px;z-index:99;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.4)">
+<span>圖片大小</span><input type="range" id="imgSizeRange" min="10" max="100" value="100" style="width:180px">
+<span id="imgSizeVal">100%</span>
+<button type="button" onclick="closeSizer()" style="background:#2563eb;color:#fff;border:0;border-radius:8px;padding:6px 12px">完成</button></div>
+<div class="toast" id="toast"></div>
 
   <script>
     const firebaseConfig = {
@@ -1064,6 +1068,26 @@
     }
 
 
+
+    let selectedImg=null;
+    function selectImg(img){
+      selectedImg=img;
+      const w=parseInt(img.style.width)||100;
+      document.getElementById('imgSizeRange').value=w;
+      document.getElementById('imgSizeVal').textContent=w+'%';
+      document.getElementById('imgSizer').style.display='flex';
+    }
+    function closeSizer(){document.getElementById('imgSizer').style.display='none';selectedImg=null;saveCurrentNote();}
+    document.addEventListener('DOMContentLoaded',()=>{
+      document.getElementById('imgSizeRange').addEventListener('input',e=>{
+        if(!selectedImg)return;
+        selectedImg.style.width=e.target.value+'%';
+        document.getElementById('imgSizeVal').textContent=e.target.value+'%';
+      });
+      document.getElementById('noteEditor').addEventListener('click',e=>{
+        if(e.target.tagName==='IMG')selectImg(e.target);
+      });
+    });
     async function fileToImg(file){
       const bmp=await createImageBitmap(file);
       const scale=Math.min(1,1200/bmp.width);
@@ -1096,8 +1120,8 @@
         try{
           showToast('匯入中：'+f.name);
           const imgs=f.type==='application/pdf'?await pdfToImgs(f):[await fileToImg(f)];
-          ed.innerHTML+='<p><b>'+escapeHtml(f.name)+'</b></p>'+
-            imgs.map(src=>'<p><img src="'+src+'" style="max-width:100%;border-radius:8px"></p>').join('');
+          ed.innerHTML+=
+            imgs.map(src=>'<p><img src="'+src+'" style="max-width:100%;width:100%;border-radius:8px;cursor:pointer" onclick="selectImg(this)"></p>').join('');
         }catch(e){showToast('匯入失敗：'+f.name)}
       }
       saveCurrentNote();showToast('匯入完成');
