@@ -758,7 +758,7 @@
   <button onclick="annoClose()">取消</button>
  </div>
  <div style="flex:1;overflow:auto;display:flex;align-items:flex-start;justify-content:center">
-  <canvas id="annoCanvas" style="max-width:100%;touch-action:none;background:#fff"></canvas>
+  <canvas id="annoCanvas" style="max-width:100%;max-height:calc(100dvh - 160px);object-fit:contain;touch-action:none;background:#fff;margin:auto"></canvas>
  </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -1176,7 +1176,7 @@
           x.stroke();
         }
         else if(m.type==='symbol'){
-          const r=Math.max(16,c.height*0.0105)*(m.scale||1);
+          const r=Math.max(24,c.height*0.02)*(m.scale||1);
           x.strokeStyle=m.color;x.fillStyle=m.color;x.lineWidth=Math.max(2,r/6);
           x.beginPath();
           if(m.shape==='circle')x.arc(m.x,m.y,r,0,7);else x.rect(m.x-r,m.y-r,r*2,r*2);
