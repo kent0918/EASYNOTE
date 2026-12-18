@@ -580,6 +580,13 @@
  .paper-select{max-width:130px}
  .note-paper{flex:1;overflow-y:auto;margin:8px;padding:16px}
 }
+
+#annoBar button{background:rgba(255,255,255,.08);color:#e2e8f0;border:1px solid rgba(255,255,255,.18);
+ border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer;transition:.15s;backdrop-filter:blur(4px)}
+#annoBar button:hover{background:rgba(255,255,255,.2);transform:translateY(-1px)}
+#annoBar button:active{background:#2563eb}
+#annoBar input[type=range]{accent-color:#38bdf8}
+#annoBar input[type=color]{width:34px;height:30px;border:0;border-radius:8px;background:none;cursor:pointer}
 </style>
 </head>
 <body>
@@ -728,7 +735,7 @@
 <button type="button" onclick="closeSizer()" style="background:#2563eb;color:#fff;border:0;border-radius:8px;padding:6px 12px">完成</button></div>
 
 <div id="anno" style="display:none;position:fixed;inset:0;background:#111;z-index:200;flex-direction:column">
- <div style="display:flex;gap:6px;flex-wrap:wrap;padding:8px;background:#1f2937">
+ <div id="annoBar" style="display:flex;gap:6px;flex-wrap:wrap;padding:10px;background:linear-gradient(135deg,#1e293b,#334155);align-items:center">
   <button onclick="annoTool='pen'">✏️手寫</button>
   <button onclick="annoTool='line'">╱直線</button><button onclick="annoTool='rect'">▭框框</button><button onclick="annoTool='move'">✥移動標記</button>
   <button onclick="annoText()">T文字</button>
@@ -742,6 +749,8 @@
   <span style="color:#fff">線條粗細</span><input type="range" id="annoLineW" min="1" max="20" value="4">
   <span style="color:#fff">符號大小</span><input type="range" id="annoSymSize" min="30" max="300" value="100" oninput="annoSymResize(this.value)">
   <button onclick="annoUndo()">↩復原</button>
+  <button onclick="annoQuick('單位人員簽名：')">單位人員簽名：</button>
+  <button onclick="annoQuick('資訊室人員簽名：')">資訊室人員簽名：</button>
   <button onclick="annoSign()">✍簽名</button>
   <button onclick="annoExport('png')">匯出圖片</button>
   <button onclick="annoExport('pdf')">匯出PDF</button>
@@ -1201,6 +1210,7 @@
     function annoUndo(){annoMarks.pop();annoDraw();}
     function annoClose(){document.getElementById('anno').style.display='none';}
 
+    function annoQuick(t){annoSym(t,'#000000');}
     function annoSign(){
       const c=document.getElementById('annoCanvas');
       annoTool='pen';document.getElementById('annoColor').value='#000000';
