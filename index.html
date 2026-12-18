@@ -675,6 +675,8 @@
 
         <div class="tool-group">
           <button type="button" class="tool-btn" id="fullscreenBtn" onclick="toggleFullScreen()">⛶ 全螢幕</button>
+          <button type="button" class="tool-btn" onclick="document.getElementById('importFile').click()">📎 匯入圖片/PDF</button>
+          <input type="file" id="importFile" accept="image/*,application/pdf" multiple style="display:none" onchange="importFiles(this.files);this.value=''">
           <button type="button" class="tool-btn" onclick="copyShareText()">📋 複製分享</button>
           <button type="button" class="tool-btn" onclick="exportLongImage()">🖼️ 整頁長圖</button>
           <button type="button" class="tool-btn" title="刪除便簽" onclick="deleteCurrentNote()">🗑️</button>
@@ -1061,6 +1063,45 @@
         .replace(/"/g, '&quot;');
     }
 
+
+    async function fileToImg(file){
+      const bmp=await createImageBitmap(file);
+      const scale=Math.min(1,1200/bmp.width);
+      const c=document.createElement('canvas');
+      c.width=bmp.width*scale;c.height=bmp.height*scale;
+      c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+      return c.toDataURL('image/jpeg',0.82);
+    }
+    async function pdfToImgs(file){
+      if(!window.pdfjsLib){
+        await new Promise((res,rej)=>{const sc=document.createElement('script');
+          sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+          sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
+        pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+      const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+      const out=[];
+      for(let i=1;i<=pdf.numPages;i++){
+        const page=await pdf.getPage(i);
+        const vp=page.getViewport({scale:1200/page.getViewport({scale:1}).width});
+        const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+        await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+        out.push(c.toDataURL('image/jpeg',0.82));
+      }
+      return out;
+    }
+    async function importFiles(files){
+      const ed=document.getElementById('noteEditor');
+      for(const f of files){
+        try{
+          showToast('匯入中：'+f.name);
+          const imgs=f.type==='application/pdf'?await pdfToImgs(f):[await fileToImg(f)];
+          ed.innerHTML+='<p><b>'+escapeHtml(f.name)+'</b></p>'+
+            imgs.map(src=>'<p><img src="'+src+'" style="max-width:100%;border-radius:8px"></p>').join('');
+        }catch(e){showToast('匯入失敗：'+f.name)}
+      }
+      saveCurrentNote();showToast('匯入完成');
+    }
     function execCmd(command, value = null) {
       document.getElementById('noteEditor').focus();
       document.execCommand(command, false, value);
