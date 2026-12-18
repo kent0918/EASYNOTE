@@ -1166,6 +1166,7 @@
         document.getElementById('imgSizeVal').textContent=e.target.value+'%';
       });
       document.getElementById('noteEditor').addEventListener('click',e=>{
+        if(Date.now()<(window.__imgDraggedUntil||0))return;
         if(e.target.tagName==='IMG')selectImg(e.target);
       });
     });
@@ -1315,19 +1316,38 @@
     });
 
     document.addEventListener('DOMContentLoaded',()=>{
-      let dragImg=null,sx=0,sy=0,ox=0,oy=0;
+      let dragImg=null,sx=0,sy=0,ox=0,oy=0,pressTimer=null,pressImg=null;
       const ed=document.getElementById('noteEditor');
-      ed.addEventListener('pointerdown',e=>{
-        if(e.target.tagName!=='IMG'||!e.altKey)return;
-        dragImg=e.target;sx=e.clientX;sy=e.clientY;
+      function startDrag(img,x,y){
+        dragImg=img;sx=x;sy=y;
         const m=/translate\((-?\d+)px,(-?\d+)px\)/.exec(dragImg.style.transform||'');
-        ox=m?+m[1]:0;oy=m?+m[2]:0;e.preventDefault();
+        ox=m?+m[1]:0;oy=m?+m[2]:0;
+        dragImg.style.opacity='0.85';dragImg.style.touchAction='none';
+      }
+      function endDrag(){
+        clearTimeout(pressTimer);pressTimer=null;pressImg=null;
+        if(dragImg){dragImg.style.opacity='';dragImg.style.touchAction='';
+          dragImg=null;window.__imgDraggedUntil=Date.now()+400;saveCurrentNote();}
+      }
+      ed.addEventListener('pointerdown',e=>{
+        if(e.target.tagName!=='IMG')return;
+        if(e.altKey){startDrag(e.target,e.clientX,e.clientY);e.preventDefault();return;}
+        if(e.pointerType==='mouse')return;
+        // 手機/平板：長按圖片 0.45 秒後拖曳移動，短按仍是開啟大小調整
+        pressImg=e.target;sx=e.clientX;sy=e.clientY;
+        const img=e.target,x=e.clientX,y=e.clientY;
+        pressTimer=setTimeout(()=>{if(pressImg===img){startDrag(img,x,y);
+          if(navigator.vibrate)navigator.vibrate(30);}},450);
       });
       ed.addEventListener('pointermove',e=>{
+        if(pressTimer&&Math.hypot(e.clientX-sx,e.clientY-sy)>12){
+          clearTimeout(pressTimer);pressTimer=null;pressImg=null;}
         if(!dragImg)return;
+        e.preventDefault();
         dragImg.style.transform='translate('+(ox+e.clientX-sx)+'px,'+(oy+e.clientY-sy)+'px)';
-      });
-      ed.addEventListener('pointerup',()=>{if(dragImg){dragImg=null;saveCurrentNote();}});
+      },{passive:false});
+      ed.addEventListener('pointerup',endDrag);
+      ed.addEventListener('pointercancel',endDrag);
     });
     async function fileToImg(file){
       const bmp=await createImageBitmap(file);
