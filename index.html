@@ -562,7 +562,20 @@
         font-size: 1.4rem;
       }
     }
-  </style>
+  
+@media (max-width:768px){
+ .app-container{flex-direction:column;height:100dvh}
+ .sidebar{width:100%;min-width:0;max-height:38dvh;border-right:0;border-bottom:1px solid var(--border-color)}
+ .sidebar-header{padding:10px 12px 6px}.sidebar-title{font-size:1rem}
+ .auth-bar{padding:6px 12px}.note-list{overflow-y:auto}
+ .editor-area{flex:1;min-height:0;display:flex;flex-direction:column}
+ .toolbar{display:flex;flex-wrap:nowrap;overflow-x:auto;padding:8px;gap:6px;-webkit-overflow-scrolling:touch}
+ .toolbar .tool-group{display:flex;flex-wrap:nowrap;gap:6px;flex-shrink:0}
+ .tool-btn{white-space:nowrap;padding:8px 10px;font-size:.85rem}
+ .paper-select{max-width:130px}
+ .note-paper{flex:1;overflow-y:auto;margin:8px;padding:16px}
+}
+</style>
 </head>
 <body>
   <div class="app-container" id="appContainer">
