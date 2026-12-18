@@ -742,6 +742,9 @@
   <span style="color:#fff">線條粗細</span><input type="range" id="annoLineW" min="1" max="20" value="4">
   <span style="color:#fff">符號大小</span><input type="range" id="annoSymSize" min="30" max="300" value="100" oninput="annoSymResize(this.value)">
   <button onclick="annoUndo()">↩復原</button>
+  <button onclick="annoSign()">✍簽名</button>
+  <button onclick="annoExport('png')">匯出圖片</button>
+  <button onclick="annoExport('pdf')">匯出PDF</button>
   <button onclick="annoSave()" style="background:#16a34a;color:#fff">✓完成</button>
   <button onclick="annoClose()">取消</button>
  </div>
@@ -1197,6 +1200,29 @@
     }
     function annoUndo(){annoMarks.pop();annoDraw();}
     function annoClose(){document.getElementById('anno').style.display='none';}
+
+    function annoSign(){
+      const c=document.getElementById('annoCanvas');
+      annoTool='pen';document.getElementById('annoColor').value='#000000';
+      showToast('直接在圖上簽名');
+    }
+    async function annoExport(kind){
+      annoDraw();
+      const c=document.getElementById('annoCanvas');
+      if(kind==='png'){
+        const a=document.createElement('a');a.download='標註.png';
+        a.href=c.toDataURL('image/png');a.click();return;
+      }
+      if(!window.jspdf){
+        await new Promise((res,rej)=>{const sc=document.createElement('script');
+          sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+          sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
+      }
+      const {jsPDF}=window.jspdf;
+      const pdf=new jsPDF({orientation:c.width>c.height?'landscape':'portrait',unit:'px',format:[c.width,c.height]});
+      pdf.addImage(c.toDataURL('image/jpeg',0.9),'JPEG',0,0,c.width,c.height);
+      pdf.save('標註.pdf');
+    }
     function annoSave(){
       selectedImg.src=document.getElementById('annoCanvas').toDataURL('image/jpeg',0.85);
       annoClose();saveCurrentNote();showToast('標註已儲存');
